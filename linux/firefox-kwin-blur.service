@@ -1,0 +1,13 @@
+[Unit]
+Description=KWin blur behind Firefox windows and menus (Safari AirFox theme)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/firefox-kwin-blur
+Environment=FIREFOX_KWIN_BLUR_LOG=%t/firefox-kwin-blur.log
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

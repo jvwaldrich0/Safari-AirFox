@@ -33,6 +33,31 @@
 
 4. Restart Firefox.
 
+# Linux (KDE Plasma on X11)
+
+This fork adapts the theme, made for Windows 11, to Linux. Tested on KDE Plasma 6.7 (X11) with Firefox 162.
+
+What changes:
+- **Menus and panels** were fully transparent: on Windows their background comes from the native acrylic, which Linux does not draw. They now use the same glass as the address bar dropdown.
+- **Window controls** (minimize, maximize, close) are on the right, and the restore button of a maximized window is styled.
+- **New tab "+"** sits in the toolbar pill (`[extensions | + | menu]`) instead of being pinned with `position: fixed`, so it follows the layout when Alt shows the menu bar.
+
+Steps, after the [Install](#install) steps above:
+
+1. **Move the "+" button**: right-click the toolbar → *Customize Toolbar…* and drag the *New Tab* button from the tab strip to the toolbar, right after the extension buttons.
+2. **Blur behind the glass** (optional, needs the KWin *Blur* desktop effect and `xprop`, `xwininfo`, `xev`): Firefox does not ask KWin for blur, so `linux/firefox-kwin-blur` sets `_KDE_NET_WM_BLUR_BEHIND_REGION` on every Firefox window and menu. Install it as a user service:
+
+   ```bash
+   install -Dm755 linux/firefox-kwin-blur ~/.local/bin/firefox-kwin-blur
+   install -Dm644 linux/firefox-kwin-blur.service ~/.config/systemd/user/firefox-kwin-blur.service
+   systemctl --user daemon-reload
+   systemctl --user enable --now firefox-kwin-blur.service
+   ```
+
+   To remove it: `systemctl --user disable --now firefox-kwin-blur.service`.
+
+Known limitation: KWin blurs a rectangle, so a little blur can show outside the rounded corners of menus.
+
 # Customization
 
 Create these Boolean preferences in `about:config` to modify the UI:

@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Asks KWin (X11) to blur behind Firefox windows, menus and panels included,
+# so the Safari AirFox glass look also works on Linux.
+# Uses _KDE_NET_WM_BLUR_BEHIND_REGION; the KWin "Blur" effect must be enabled.
+# Requires: xprop, xwininfo, xev (Arch: xorg-xprop xorg-xwininfo xorg-xev).
+set -u
+LOG=${FIREFOX_KWIN_BLUR_LOG:-/dev/null}
+
+set_blur() {
+  local id=$1 cls
+  cls=$(xprop -id "$id" WM_CLASS 2>/dev/null) || return 0
+  case "$cls" in
+    *'"firefox"'|*'"Firefox"') ;;
+    *) return 0 ;;
+  esac
+  xprop -id "$id" -f _KDE_NET_WM_BLUR_BEHIND_REGION 32c \
+        -set _KDE_NET_WM_BLUR_BEHIND_REGION '0, 0, 16384, 16384' 2>/dev/null \
+    && echo "$(date +%T) blur $id $cls" >>"$LOG"
+}
+
+# The window and its descendants (managed windows sit inside the KWin frame)
+check() {
+  local id
+  for id in "$1" $(xwininfo -id "$1" -tree 2>/dev/null | awk '/"firefox"\)|"Firefox"\)/ {print $1}'); do
+    set_blur "$id"
+  done
+}
+
+# Windows already open
+for id in $(xwininfo -root -tree 2>/dev/null | awk '/"firefox"\)|"Firefox"\)/ {print $1}'); do
+  set_blur "$id"
+done
+
+# New windows (MapNotify on the root window)
+xev -root -event substructure 2>/dev/null | while IFS= read -r line; do
+  [[ $line == MapNotify* ]] || continue
+  IFS= read -r line || break
+  [[ $line =~ window\ (0x[0-9a-fA-F]+) ]] && check "${BASH_REMATCH[1]}"
+done

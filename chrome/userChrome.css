@@ -3948,3 +3948,58 @@ toolbarbutton.bookmark-item:not(.subviewbutton) {
   filter: brightness(.96) !important;
   transition-duration: 80ms !important;
 }
+
+/* === Linux: menus and panels ===
+   On Windows 11 the popup background comes from the native acrylic
+   (appearance: menupopup); on Linux nothing is drawn there, so menus were fully
+   transparent. Use the same glass as the urlbar dropdown (--bg4). The blur behind
+   it comes from KWin: see linux/firefox-kwin-blur. */
+@media (-moz-platform: linux) {
+  menupopup,
+  panel:is([type="arrow"], [type="autocomplete-richlistbox"]),
+  .toolbar-menupopup {
+    --panel-background-color: var(--bg4) !important;
+    --panel-border-color: light-dark(rgba(0, 0, 0, .12), rgba(255, 255, 255, .12)) !important;
+    --panel-box-shadow-margin: 0px !important;
+  }
+}
+
+/* === Window controls on the right ===
+   The theme pins them to the left (left: 7px) and reserves 140px in #nav-bar. */
+:root .titlebar-buttonbox-container {
+  left: auto !important;
+  right: 7px !important;
+}
+:root #navigator-toolbox #nav-bar {
+  padding-left: 8px !important;
+  padding-right: 80px !important;
+}
+:root[inFullscreen] #navigator-toolbox #nav-bar {
+  padding-right: 0 !important;
+}
+/* New tab "+" placed in the nav-bar after the extensions (Customize Toolbar)
+   instead of position: fixed, so it follows the layout (e.g. when Alt shows the
+   menu bar). The theme rule "#nav-bar #unified-extensions-button ~ .toolbarbutton-1"
+   already turns it into a segment of the [extensions | + | menu] pill. */
+#nav-bar #new-tab-button {
+  position: static !important;
+  margin-block: 8px !important; /* same vertical margin as the menu button */
+}
+/* The menu button kept a 36px gap for the fixed "+"; the "+" now takes its own place */
+:root:has(#nav-bar #new-tab-button) #PanelUI-menu-button {
+  margin-inline-start: -1.5px !important;
+}
+/* With "+" away from the tabs Firefox shows another one in the tab strip,
+   which the theme would pin to the same corner */
+:root:has(#nav-bar #new-tab-button) #tabs-newtab-button {
+  display: none !important;
+}
+/* A maximized window shows the restore button, which the theme left unstyled */
+.titlebar-buttonbox .titlebar-restore {
+  background-color: #28c840 !important;
+  border-color: #1aab29 !important;
+}
+.titlebar-buttonbox:hover .titlebar-restore::before {
+  content: "+" !important;
+  opacity: 1 !important;
+}
