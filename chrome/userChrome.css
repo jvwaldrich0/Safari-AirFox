@@ -1,4 +1,4 @@
-/* Windows 11 adaptation of GWfox-T; visual styling retained, macOS-style traffic-light controls retained on the left. */
+/* Windows 11 adaptation of GWfox-T; visual styling retained. Window controls: native Windows 11 caption buttons on Windows, macOS-style traffic lights on Linux. */
 
 @namespace xul "http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul";
 :root {
@@ -3819,8 +3819,11 @@ toolbarbutton.bookmark-item:not(.subviewbutton) {
 }
 
 
-/* macOS traffic-light window controls for Windows 11
-   Keeps Firefox's native buttons and actions; only their appearance changes. */
+/* macOS traffic-light window controls (Linux only).
+   Keeps Firefox's native buttons and actions; only their appearance changes.
+   On Windows 11 the native caption buttons are kept: see "Windows 11 window
+   controls" at the end of this file. */
+@media (-moz-platform: linux) {
 .titlebar-buttonbox-container {
   position: fixed !important;
   left: 7px !important;
@@ -3948,6 +3951,7 @@ toolbarbutton.bookmark-item:not(.subviewbutton) {
   filter: brightness(.96) !important;
   transition-duration: 80ms !important;
 }
+} /* end @media (-moz-platform: linux): traffic lights */
 
 /* === Linux: menus and panels ===
    On Windows 11 the popup background comes from the native acrylic
@@ -3964,6 +3968,11 @@ toolbarbutton.bookmark-item:not(.subviewbutton) {
   }
 }
 
+/* === Linux layout ===
+   Everything below is Linux-only: on Windows 11 the theme keeps the window
+   controls on the left and the fixed "+" button, so these overrides must not
+   leak there. */
+@media (-moz-platform: linux) {
 /* === Window controls on the right ===
    The theme pins them to the left (left: 7px) and reserves 140px in #nav-bar. */
 :root .titlebar-buttonbox-container {
@@ -4002,4 +4011,51 @@ toolbarbutton.bookmark-item:not(.subviewbutton) {
 .titlebar-buttonbox:hover .titlebar-restore::before {
   content: "+" !important;
   opacity: 1 !important;
+}
+} /* end @media (-moz-platform: linux) */
+
+/* === Windows 11 window controls ===
+   Native Windows 11 caption buttons (minimize, maximize/restore, close),
+   drawn by Firefox itself, in the top-right corner. The theme pins the
+   buttonbox to the left and reserves 140px there in #nav-bar; here the space
+   moves to the right. #main-window gives these rules more weight than the
+   theme's nested 140px rules (customize mode, sidebar). */
+@media (-moz-platform: windows) {
+  #main-window .titlebar-buttonbox-container {
+    position: fixed !important;
+    left: auto !important;
+    right: 0 !important;
+    top: 0 !important;
+    height: 52px !important; /* same height as #nav-bar */
+    z-index: 1000 !important;
+  }
+  #main-window .titlebar-buttonbox {
+    align-items: stretch !important;
+  }
+  #main-window .titlebar-buttonbox .titlebar-button {
+    width: 46px !important;
+  }
+  #main-window #navigator-toolbox #nav-bar {
+    padding-left: 8px !important;
+    padding-right: 138px !important; /* 3 x 46px buttons */
+  }
+  #main-window[mini-window] #navigator-toolbox #nav-bar {
+    padding-left: 0 !important;
+  }
+  @media -moz-pref("sidebar.verticalTabs") {
+    #main-window:has(#tabbrowser-tabs[expanded]) #navigator-toolbox #nav-bar {
+      padding-left: 0 !important;
+    }
+  }
+  #main-window[inFullscreen] #navigator-toolbox #nav-bar {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+  /* The theme pins the new tab "+" (position: fixed; right: 44.5px) next to the
+     menu button; move it left past the caption buttons as well. */
+  @media (not -moz-pref("gwt.oneliner")) and (not -moz-pref("sidebar.verticalTabs")) {
+    #main-window:not([inFullscreen]) :is(#new-tab-button, #tabs-newtab-button) {
+      right: calc(44.5px + 138px);
+    }
+  }
 }
