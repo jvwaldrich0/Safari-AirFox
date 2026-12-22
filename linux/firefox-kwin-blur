@@ -3,37 +3,130 @@
 # so the Safari AirFox glass look also works on Linux.
 # Uses _KDE_NET_WM_BLUR_BEHIND_REGION; the KWin "Blur" effect must be enabled.
 # Requires: xprop, xwininfo, xev (Arch: xorg-xprop xorg-xwininfo xorg-xev).
+#
+# Firefox draws its own shadow in a transparent margin inside the window
+# (_GTK_FRAME_EXTENTS). The blur has to stop at the visible frame, or that margin
+# shows up as a blurred border, so each window is followed as it is resized or
+# maximized.
 set -u
 LOG=${FIREFOX_KWIN_BLUR_LOG:-/dev/null}
 
+# Corner radius of the window in pixels. Default: 8px at the desktop's scale.
+RADIUS=${FIREFOX_KWIN_BLUR_RADIUS:-}
+if [[ ! $RADIUS =~ ^[0-9]+$ ]]; then
+  dpi=$(xprop -root RESOURCE_MANAGER 2>/dev/null | grep -oP 'Xft\.dpi:\\t\K[0-9]+')
+  RADIUS=$(( 8 * ${dpi:-96} / 96 ))
+fi
+
+# Steps that approximate the round corners, as "inset row" pairs. xprop accepts at
+# most 64 numbers (16 rectangles) in one property.
+mapfile -t STEPS < <(awk -v r="$RADIUS" 'BEGIN {
+  last = -1
+  for (row = 0; row <= r && n < 16; row++) {
+    d = r - row - 0.5
+    inset = (d > 0) ? r - sqrt(r * r - d * d) - 0.2 : 0
+    inset = (inset > int(inset)) ? int(inset) + 1 : int(inset)
+    if (inset < 0) inset = 0
+    if (inset != last) { print inset, row; last = inset; n++ }
+  }
+}')
+
+declare -A WATCHER=()
+
+set_region() {
+  xprop -id "$1" -f _KDE_NET_WM_BLUR_BEHIND_REGION 32c \
+        -set _KDE_NET_WM_BLUR_BEHIND_REGION "$2" 2>/dev/null \
+    && echo "$(date +%T) blur $1 $2" >>"$LOG"
+}
+
+# "left right top bottom" of the shadow margin; zeros when there is none
+frame_extents() {
+  local out
+  out=$(xprop -id "$1" _GTK_FRAME_EXTENTS 2>/dev/null)
+  if [[ $out =~ =\ ([0-9]+),\ ([0-9]+),\ ([0-9]+),\ ([0-9]+) ]]; then
+    echo "${BASH_REMATCH[@]:1:4}"
+  else
+    echo "0 0 0 0"
+  fi
+}
+
+# region WIDTH HEIGHT LEFT RIGHT TOP BOTTOM: the visible frame, in REGION
+region() {
+  local x=$3 y=$5 w=$(( $1 - $3 - $4 )) h=$(( $2 - $5 - $6 )) step inset row
+  if (( $3 + $4 + $5 + $6 == 0 || w <= 2 * RADIUS || h <= 2 * RADIUS )); then
+    REGION="$x, $y, $w, $h"
+    return
+  fi
+  REGION=
+  for step in "${STEPS[@]}"; do
+    read -r inset row <<<"$step"
+    REGION+="${REGION:+, }$((x + inset)), $((y + row)), $((w - 2 * inset)), $((h - 2 * row))"
+  done
+}
+
+# Keeps the blur of one window on its visible frame until the window is gone
+watch_window() {
+  local id=$1 w=0 h=0 l r t b line fd pid last=
+  # Listen first and read the state after, so no change is missed in between
+  exec {fd}< <(exec xev -id "$id" -event structure -event property 2>/dev/null)
+  pid=$!
+  trap 'kill "$pid" 2>/dev/null' EXIT
+  read -r w h < <(xwininfo -id "$id" 2>/dev/null \
+    | awk '/^  Width:/ {w = $2} /^  Height:/ {print w, $2}')
+  read -r l r t b < <(frame_extents "$id")
+  while :; do
+    # Apply once the queued events are read: a resize sends many in a row
+    if ! read -r -t 0 -u "$fd" && (( ${w:-0} > 1 )); then
+      region "$w" "$h" "$l" "$r" "$t" "$b"
+      if [[ $REGION != "$last" ]]; then
+        set_region "$id" "$REGION" || break
+        last=$REGION
+      fi
+    fi
+    IFS= read -r -u "$fd" line || break
+    case $line in
+      DestroyNotify*) break ;;
+      *'(_GTK_FRAME_EXTENTS)'*) read -r l r t b < <(frame_extents "$id") ;;
+      *', width '*', height '*)
+        [[ $line =~ width\ ([0-9]+),\ height\ ([0-9]+) ]] \
+          && w=${BASH_REMATCH[1]} h=${BASH_REMATCH[2]} ;;
+    esac
+  done
+}
+
 set_blur() {
-  local id=$1 cls
-  cls=$(xprop -id "$id" WM_CLASS 2>/dev/null) || return 0
-  case "$cls" in
-    *'"firefox"'|*'"Firefox"') ;;
-    *) return 0 ;;
-  esac
-  xprop -id "$id" -f _KDE_NET_WM_BLUR_BEHIND_REGION 32c \
-        -set _KDE_NET_WM_BLUR_BEHIND_REGION '0, 0, 16384, 16384' 2>/dev/null \
-    && echo "$(date +%T) blur $id $cls" >>"$LOG"
+  local id=$1 props
+  props=$(xprop -id "$id" WM_CLASS _NET_WM_WINDOW_TYPE 2>/dev/null) || return 0
+  [[ $props == *'"firefox"'* || $props == *'"Firefox"'* ]] || return 0
+  if [[ $props == *_NET_WM_WINDOW_TYPE_NORMAL* || $props == *_NET_WM_WINDOW_TYPE_DIALOG* ]]; then
+    [[ -n ${WATCHER[$id]:-} ]] && kill -0 "${WATCHER[$id]}" 2>/dev/null && return 0
+    watch_window "$id" &
+    WATCHER[$id]=$!
+  else
+    # Menus and panels have no shadow margin
+    set_region "$id" '0, 0, 16384, 16384'
+  fi
+}
+
+firefox_windows() {
+  xwininfo "$@" -tree 2>/dev/null | awk '/"firefox"\)|"Firefox"\)/ {print $1}'
 }
 
 # The window and its descendants (managed windows sit inside the KWin frame)
 check() {
   local id
-  for id in "$1" $(xwininfo -id "$1" -tree 2>/dev/null | awk '/"firefox"\)|"Firefox"\)/ {print $1}'); do
+  for id in $(printf '%s\n' "$1" $(firefox_windows -id "$1") | sort -u); do
     set_blur "$id"
   done
 }
 
-# Windows already open
-for id in $(xwininfo -root -tree 2>/dev/null | awk '/"firefox"\)|"Firefox"\)/ {print $1}'); do
+# New windows (MapNotify on the root window) and, before them, the ones already open
+exec {events}< <(exec xev -root -event substructure 2>/dev/null)
+for id in $(firefox_windows -root); do
   set_blur "$id"
 done
-
-# New windows (MapNotify on the root window)
-xev -root -event substructure 2>/dev/null | while IFS= read -r line; do
+while IFS= read -r -u "$events" line; do
   [[ $line == MapNotify* ]] || continue
-  IFS= read -r line || break
+  IFS= read -r -u "$events" line || break
   [[ $line =~ window\ (0x[0-9a-fA-F]+) ]] && check "${BASH_REMATCH[1]}"
 done

@@ -54,6 +54,8 @@ Steps, after the [Install](#install) steps above:
    systemctl --user enable --now firefox-kwin-blur.service
    ```
 
+   The blur follows the visible frame of each window, without the shadow around it. The rounded corners assume an 8px radius at your desktop's scale; to change it, set `FIREFOX_KWIN_BLUR_RADIUS` (in pixels) in the service.
+
    To remove it: `systemctl --user disable --now firefox-kwin-blur.service`.
 
 Known limitation: KWin blurs a rectangle, so a little blur can show outside the rounded corners of menus.
