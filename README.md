@@ -35,7 +35,7 @@
 
 # Linux (KDE Plasma on X11)
 
-This fork adapts the theme, made for Windows 11, to Linux. Tested on KDE Plasma 6.7 (X11) with Firefox 162.
+The original theme was made for Windows 11; this version also runs on Linux. Tested on KDE Plasma 6.7 (X11) with Firefox 162.
 
 What changes:
 - **Menus and panels** were fully transparent: on Windows their background comes from the native acrylic, which Linux does not draw. They now use the same glass as the address bar dropdown.
@@ -78,6 +78,8 @@ https://addons.mozilla.org/firefox/addon/adaptive-tab-bar-colour/
 </p>
 
 # Credits and licence
-- Made by [Syhatimer](https://github.com/syhatimer), with Idrinkalmondmilk (discord).
-- Based on [GWfox-T](https://github.com/akkva/GWfox-T) by akkva.
-- Licensed under the Mozilla Public License 2.0 - see [LICENSE](LICENSE).
+This project is maintained by [jvwaldrich0](https://github.com/jvwaldrich0). It builds on:
+- [Safari AirFox](https://github.com/syhatimer/Safari-AirFox) by [Syhatimer](https://github.com/syhatimer), with Idrinkalmondmilk (discord): the original theme.
+- [GWfox-T](https://github.com/akkva/GWfox-T) by akkva: the base of the original theme.
+
+Licensed under the Mozilla Public License 2.0 - see [LICENSE](LICENSE).
